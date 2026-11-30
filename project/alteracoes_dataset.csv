@@ -1,0 +1,16 @@
+Etapa,Alteração,Colunas,Motivo
+2.1 Limpeza,Remoção de identificadores,"PID, HHID",Não descrevem o indivíduo; risco de overfitting
+2.1 Limpeza,Remoção de colunas constantes,"PROXY, COUNTRY",Um único valor em todo o dataset
+2.1 Tipos,Conversão texto → número,"41 colunas (ex.: BM1, BM2, PE*)",>95% dos valores são numéricos
+2.1 Tipos,"'Não aplicável' → -1, 'Sem resposta' → -2",colunas numéricas,Manter a informação do salto como valor próprio
+2.1 Tipos,'>= 25' → 25 (e análogos),colunas numéricas truncadas,Valor truncado no topo
+2.1 Tipos,"Texto → categoria (NaN → ""NA"")",191 colunas,Variáveis qualitativas do inquérito
+2.3 Feature eng.,BMI = peso / altura²,"BM1, BM2 → BMI",IMC é mais interpretável do que peso e altura separados
+2.3 Feature eng.,Nº de doenças crónicas,CD1A–CD1P → N_CHRONIC,Resumo da carga de doença
+2.3 Feature eng.,Nº de limitações em tarefas,"PC1*, HA1* → N_LIMIT",Resumo da perda de autonomia
+2.3 Feature eng.,Nº de respostas 'Não aplicável',todas → N_NAO_APLICAVEL,Captura o percurso no questionário (regras de salto)
+2.3 Feature eng.,Indicador de módulo ≥55 anos,PC1A → MODULO_55PLUS,Fronteira exata dos 55 anos (secção 2.2)
+2.4 Codificação,OrdinalEncoder + NaN → -3,categóricas (árvores sklearn),DT/RF/Bagging só aceitam números
+2.4 Codificação,One-hot (min_frequency=10) + StandardScaler,"todas (LR, MLP)",Modelos lineares/redes precisam de escalas comparáveis
+2.4 Codificação,Categorias nativas,"categóricas (HGB, XGBoost)",Os modelos de boosting tratam categorias e NaN internamente
+4.x Desequilíbrio,class_weight='balanced' / sample_weight,AGE_RANGE,Classes pequenas pesam o mesmo na Macro F1

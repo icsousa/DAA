@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Previsão do Escalão Etário</title>
+<style>
+:root{
+  --bg:#0f1720; --stage:#fbfaf7; --ink:#1c2430; --muted:#5d6876; --line:#e3e0d8;
+  --accent:#0d6e6e; --accent-soft:#d9eeec; --warm:#c2571a; --warm-soft:#fbe6d8;
+  --good:#2f7d4a; --bad:#b3362f; --pend:#8a6d00; --pend-soft:#fff4c2;
+  --mono:ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+  --sans:"Inter","Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);font-family:var(--sans);color:var(--ink)}
+#deck{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.slide{position:absolute;width:1280px;height:720px;background:var(--stage);padding:56px 72px 64px;
+  display:none;flex-direction:column;transform-origin:center center;box-shadow:0 20px 60px rgba(0,0,0,.45)}
+.slide.active{display:flex}
+.slide h1{font-size:46px;line-height:1.1;letter-spacing:-.02em;font-weight:750}
+.slide h2{font-size:34px;letter-spacing:-.015em;font-weight:720;margin-bottom:6px}
+.kicker{font-size:14px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin-bottom:10px}
+.lead{font-size:19px;color:var(--muted);margin-bottom:26px;max-width:1000px;line-height:1.4}
+.body{flex:1;display:flex;gap:40px;min-height:0}
+.col{flex:1;display:flex;flex-direction:column;gap:14px;min-width:0}
+p,li{font-size:19px;line-height:1.45}
+ul{padding-left:22px} li{margin-bottom:8px} li::marker{color:var(--accent)}
+code,.mono{font-family:var(--mono);font-size:.88em;background:#efece5;padding:1px 6px;border-radius:4px}
+b,strong{font-weight:700}
+.foot{position:absolute;left:72px;right:72px;bottom:22px;display:flex;justify-content:space-between;font-size:13px;color:var(--muted)}
+table{border-collapse:collapse;width:100%;font-size:16px}
+th{font-size:12.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);text-align:left;padding:7px 10px;border-bottom:2px solid var(--ink)}
+td{padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+.card h3{font-size:18px;margin-bottom:8px}
+.card p,.card li{font-size:16.5px}
+.stat{display:flex;flex-direction:column;gap:2px}
+.stat .v{font-size:52px;font-weight:780;letter-spacing:-.03em;color:var(--accent);line-height:1}
+.stat .l{font-size:15px;color:var(--muted)}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+.pend{display:inline-block;background:var(--pend-soft);color:var(--pend);border:1px dashed #d6b400;border-radius:6px;padding:1px 8px;font-size:.85em;font-weight:650;white-space:nowrap}
+.note{font-size:14px;color:var(--muted)}
+.callout{border-left:4px solid var(--warm);background:var(--warm-soft);padding:12px 16px;border-radius:0 8px 8px 0;font-size:17px;line-height:1.4}
+.callout.ok{border-color:var(--accent);background:var(--accent-soft)}
+/* barras */
+.bars{display:flex;flex-direction:column;gap:9px}
+.bar{display:grid;grid-template-columns:200px 1fr 70px;align-items:center;gap:12px;font-size:16px}
+.bar .track{height:24px;background:#ece9e1;border-radius:4px;position:relative;overflow:hidden}
+.bar .fill{position:absolute;left:0;top:0;bottom:0;background:var(--accent);border-radius:4px}
+.bar.ens .fill{background:var(--warm)}
+.bar.stale .fill{background:repeating-linear-gradient(45deg,var(--warm),var(--warm) 6px,#e7a37a 6px,#e7a37a 12px)}
+.bar .val{font-variant-numeric:tabular-nums;font-weight:700;text-align:right}
+.legend{display:flex;gap:18px;font-size:13.5px;color:var(--muted);margin-top:8px;flex-wrap:wrap}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+/* título */
+.title-slide{background:linear-gradient(135deg,#0d3b3f 0%,#0d6e6e 100%);color:#fff;justify-content:center}
+.title-slide .kicker{color:#9fe0d8}
+.title-slide h1{font-size:62px;max-width:960px}
+.title-slide .sub{font-size:22px;color:#cfe9e6;margin-top:18px;max-width:900px;line-height:1.4}
+.title-slide .meta{margin-top:48px;font-size:17px;color:#cfe9e6}
+.title-slide .foot{color:#9fd0cb}
+.section-slide{background:#13202b;color:#fff;justify-content:center}
+.section-slide .kicker{color:#9fe0d8}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent);margin-right:4px}
+.tag.w{background:var(--warm-soft);color:var(--warm)}
+.f1cell{font-variant-numeric:tabular-nums;text-align:right}
+.ctrl{position:fixed;right:16px;bottom:12px;font:12px var(--sans);color:#8796a5;z-index:5}
+.progress{position:fixed;left:0;top:0;height:3px;background:var(--accent);z-index:5;transition:width .2s}
+.flow{display:flex;align-items:stretch;gap:10px}
+.flow .step{flex:1;background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px;font-size:15px;line-height:1.35}
+.flow .step b{display:block;font-size:13px;color:var(--accent);letter-spacing:.06em;text-transform:uppercase;margin-bottom:4px}
+.arrow{align-self:center;color:var(--muted);font-size:22px}
+@media print{
+  @page{size:1280px 720px;margin:0}
+  html,body{background:#fff}
+  #deck{position:static;display:block}
+  .slide{display:flex!important;position:relative;transform:none!important;box-shadow:none;page-break-after:always;break-after:page}
+  .ctrl,.progress{display:none}
+}
+</style>
+</head>
+<body>
+<div class="progress" id="progress"></div>
+<div id="deck">
+
+<!-- 1. TÍTULO -->
+<section class="slide title-slide">
+  <div class="kicker">Dados e Aprendizagem Automática · 2026/27</div>
+  <h1>Previsão do escalão etário a partir do Inquérito Nacional de Saúde 2019</h1>
+  <p class="sub">16 escalões, 237 variáveis de saúde, estilos de vida e situação socioeconómica. Que modelos funcionam, que variáveis importam e que perfis fogem à sua idade.</p>
+  <p class="meta"><b>GRUPO_MEI_70</b><br><span style="display:inline-block;margin-top:10px;line-height:1.6">Ivo Costa Sousa · PG63976<br>João Afonso Almeida Sousa · PG62405<br>Ricardo Eusébio Cerqueira · PG64022</span></p>
+  <div class="foot"><span>Universidade do Minho · Departamento de Informática</span><span>Mestrado em Engenharia Informática</span></div>
+</section>
+
+<!-- 2. PROBLEMA -->
+<section class="slide">
+  <div class="kicker">O problema</div>
+  <h2>Prever a idade a partir do perfil de cada pessoa</h2>
+  <p class="lead">Classificação multiclasse com classes ordenadas e desequilibradas. A métrica da competição é a Macro F1, por isso cada escalão pesa o mesmo, tenha 200 ou 1000 pessoas.</p>
+  <div class="body">
+    <div class="col" style="flex:1.1">
+      <div class="grid2">
+        <div class="card stat"><span class="v">10 962</span><span class="l">indivíduos no treino</span></div>
+        <div class="card stat"><span class="v">3 655</span><span class="l">indivíduos no teste (Kaggle)</span></div>
+        <div class="card stat"><span class="v">237</span><span class="l">variáveis do INS 2019</span></div>
+        <div class="card stat"><span class="v">16</span><span class="l">escalões: 15–17 até 85+</span></div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card">
+        <h3>Três objetivos</h3>
+        <ul>
+          <li><b>Competição:</b> maximizar a Macro F1 no Kaggle.</li>
+          <li><b>Anomalias:</b> encontrar pessoas cujo perfil parece mais velho ou mais novo do que a idade real.</li>
+          <li><b>Caracterização:</b> descrever cada escalão em saúde e situação socioeconómica.</li>
+        </ul>
+      </div>
+      <div class="callout">Os escalões 15–17 e 18–19 têm cerca de <b>5× menos</b> pessoas do que os 60–64. Todos os modelos usam pesos por classe.</div>
+    </div>
+  </div>
+  <div class="foot"><span>Previsão do escalão etário · INS 2019</span><span class="n"></span></div>
+</section>
+
+<!-- 3. REGRAS DE SALTO -->
+<section class="slide">
+  <div class="kicker">Compreensão dos dados</div>
+  <h2>“Não aplicável” não é um valor em falta</h2>
+  <p class="lead">O questionário tem regras de salto: algumas perguntas só são feitas a certas idades. Encontrámos 48 variáveis que são <i>sempre</i> “Não aplicável” em certos escalões.</p>
+  <div class="body">
+    <div class="col" style="flex:1.3">
+      <table>
+        <tr><th>Módulo</th><th>Variáveis</th><th>Só perguntado a…</th></tr>
+        <tr><td>Cuidados pessoais e tarefas domésticas</td><td><code>PC1A–E</code>, <code>HA1A–G</code>, <code>IN15</code></td><td><b>≥ 55 anos</b></td></tr>
+        <tr><td>Escolaridade / trabalho</td><td><code>IN2</code>, <code>IN3</code></td><td>≥ 20 anos</td></tr>
+        <tr><td>Atividade profissional</td><td><code>JOBSTAT_COD</code>, <code>JOBISCO_COD</code>, …</td><td>18–74 anos</td></tr>
+        <tr><td>Módulo NT</td><td><code>NT1</code>, <code>NT2</code>, <code>IN20–28</code></td><td>&lt; 60 anos (parcial)</td></tr>
+        <tr><td>Tabaco</td><td><code>SK2</code>, <code>IN49</code>, <code>IN4</code></td><td>&lt; 80 anos</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="callout ok"><code>PC1A == 'Não aplicável'</code> separa <b>perfeitamente</b> os escalões abaixo dos 55 dos escalões a partir dos 55. O modelo nunca confunde estes dois blocos.</div>
+      <div class="callout">É um <b>artefacto do desenho do inquérito</b>, não uma característica de saúde. É informação legítima para a competição, mas tem de ser tida em conta ao interpretar o modelo.</div>
+      <p class="note">Por isso mantivemos “Não aplicável” (-1) e “Sem resposta” (-2) como valores próprios, em vez de os tratar como NaN.</p>
+    </div>
+  </div>
+  <div class="foot"><span>Previsão do escalão etário · INS 2019</span><span class="n"></span></div>
+</section>
+
+<!-- 4. ALTERAÇÕES AO DATASET -->
+<section class="slide">
+  <div class="kicker">Preparação</div>
+  <h2>Todas as alterações ao dataset: 15 transformações</h2>
+  <p class="lead">Cada alteração fica registada na tabela <code>CHANGES</code> do notebook (secção 2.5), com a etapa, as colunas afetadas e o motivo.</p>
+  <div class="body" style="gap:18px;align-items:flex-start">
+    <div class="col card"><h3><span class="tag">1–2</span> Limpeza</h3>
+      <ul><li>Removidos <code>PID</code>, <code>HHID</code> (identificadores, risco de overfitting)</li>
+      <li>Removidos <code>PROXY</code>, <code>COUNTRY</code> (constantes)</li></ul></div>
+    <div class="col card"><h3><span class="tag">3–6</span> Tipos</h3>
+      <ul><li>41 colunas texto → número</li>
+      <li>“Não aplicável” → -1, “Sem resposta” → -2</li>
+      <li><code>&gt;= 25</code> → 25 (valores truncados)</li>
+      <li>191 colunas → categoria (NaN → “NA”)</li></ul></div>
+    <div class="col card"><h3><span class="tag w">7–11</span> Feature engineering</h3>
+      <ul><li><code>BMI</code> = peso / altura²</li>
+      <li><code>N_CHRONIC</code>: nº de doenças crónicas</li>
+      <li><code>N_LIMIT</code>: nº de limitações</li>
+      <li><code>N_NAO_APLICAVEL</code>: percurso no questionário</li>
+      <li><code>MODULO_55PLUS</code>: fronteira dos 55</li></ul></div>
+    <div class="col card"><h3><span class="tag">12–15</span> Codificação</h3>
+      <ul><li><b>Árvores:</b> OrdinalEncoder</li>
+      <li><b>LR, MLP, SVM:</b> one-hot + StandardScaler (1031 colunas)</li>
+      <li><b>Boosting:</b> categorias nativas</li>
+      <li><b>Desequilíbrio:</b> <code>class_weight='balanced'</code></li></ul></div>
+  </div>
+  <div class="foot"><span>Previsão do escalão etário · INS 2019</span><span class="n"></span></div>
+</section>
+
+<!-- 5. RELAÇÕES COM A IDADE -->
+<section class="slide">
+  <div class="kicker">Análise exploratória</div>
+  <h2>O que muda com a idade</h2>
+  <p class="lead">Medimos a relação de cada variável com o escalão com informação mútua e correlação de Spearman. Os sinais mais fortes vêm do ciclo de vida, não da saúde.</p>
+  <div class="body" style="gap:18px">
+    <div class="col">
+      <div class="card"><h3>Trabalho · <code>MAINSTAT</code></h3><p>Emprego: 0.5% aos 15–17 → <b>87%</b> aos 35–39. Reforma: 7% aos 55–59 → 72% aos 65–69 → 90% depois dos 70.</p></div>
+      <div class="card"><h3>Estado civil · <code>MARSTALEGAL</code></h3><p>Viuvez quase nula até aos 50 → 16% (65–69) → <b>64%</b> (85+).</p></div>
+    </div>
+    <div class="col">
+      <div class="card"><h3>Escolaridade · <code>HATLEVEL</code></h3><p>Efeito geracional: ensino superior 34% nos 25–29 vs 5% nos 85+. Sem escolaridade: &lt; 1% até aos 44, <b>47%</b> nos 85+.</p></div>
+      <div class="card"><h3>Agregado familiar</h3><p>Viver com os pais, com filhos pequenos, sozinho ou em casal reformado é muito típico de cada idade.</p></div>
+    </div>
+    <div class="col">
+      <div class="card"><h3>Saúde</h3><p>Doenças crónicas: 0.5 → <b>4.4</b>. Hipertensão: 1% → 65%. Diabetes: 0% → 29%. Saúde má: 0.5% → 43%.</p></div>
+      <div class="card"><h3>Estilos de vida</h3><p>Tabaco diário com pico aos 25–45 (≈24%). Álcool diário cresce até aos 65–69 (28%). Fruta diária: 48% → 75%.</p></div>
+    </div>
+  </div>
+  <div class="foot"><span>Previsão do escalão etário · INS 2019</span><span class="n"></span></div>
+</section>
+
+<!-- 6. FEATURES RELEVANTES -->
+<section class="slide">
+  <div class="kicker">Interpretabilidade</div>
+  <h2>Features mais relevantes</h2>
+  <p class="lead">Combinámos três métodos com enviesamentos diferentes e ordenámos pelo ranking médio.</p>
+  <div class="body">
+    <div class="col" style="flex:1.45">
+      <table>
+        <tr><th>#</th><th>Variável</th><th>Significado</th><th class="n">MI</th><th class="n">MDI</th><th class="n">Perm.</th></tr>
+        <tr><td>1</td><td><code>MAINSTAT</code></td><td>Condição perante o trabalho</td><td class="n">15</td><td class="n"><b>1</b></td><td class="n">2</td></tr>
+        <tr><td>2</td><td><code>HH_ACT</code></td><td>Nº de ativos no agregado</td><td class="n">18</td><td class="n">6</td><td class="n">7</td></tr>
+        <tr><td>3</td><td><code>MARSTALEGAL</code></td><td>Estado civil</td><td class="n">23</td><td class="n">4</td><td class="n">6</td></tr>
+        <tr><td>4</td><td><code>HATLEVEL</code></td><td>Escolaridade</td><td class="n">26</td><td class="n">3</td><td class="n">4</td></tr>
+        <tr><td>5</td><td><code>PC1A</code></td><td>Cuidados pessoais (módulo ≥ 55)</td><td class="n">13</td><td class="n">19</td><td class="n"><b>1</b></td></tr>
+        <tr><td>6</td><td><code>IN15</code></td><td>Filtro do módulo ≥ 55</td><td class="n">12</td><td class="n">22</td><td class="n">11</td></tr>
+        <tr><td>7</td><td><code>HHTYPE</code></td><td>Tipo de agregado</td><td class="n">24</td><td class="n">24</td><td class="n">5</td></tr>
+        <tr><td>8</td><td><code>JOBSTAT_COD</code></td><td>Situação na profissão</td><td class="n">16</td><td class="n">10</td><td class="n">28</td></tr>
+        <tr><td>9</td><td><code>HH_INACT</code></td><td>Nº de inativos no agregado</td><td class="n">51</td><td class="n"><b>2</b></td><td class="n">3</td></tr>
+        <tr><td>10</td><td><code>HA1C</code></td><td>Tarefas domésticas (módulo ≥ 55)</td><td class="n"><b>2</b></td><td class="n">30</td><td class="n">24</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card"><p><b>MI</b> · informação mútua, independente do modelo<br><b>MDI</b> · impureza da Random Forest, no treino<br><b>Perm.</b> · permutation importance do HGB, em validação</p></div>
+      <div class="callout ok">A idade é prevista sobretudo pela <b>idade “social”</b> (trabalho, estado civil, escolaridade, agregado) e pelo <b>percurso no questionário</b>.</div>
+      <div class="callout">A saúde está relacionada com a idade, mas pesa menos: varia muito entre pessoas da mesma idade.</div>
+      <p class="note">Os gráficos SHAP do modelo de boosting (notebook, secção 6) confirmam a mesma hierarquia em cada previsão.</p>
+    </div>
+  </div>
+  <div class="foot"><span>Previsão do escalão etário · INS 2019</span><span class="n"></span></div>
+</section>
+
+<!-- 7. MODELOS -->
+<section class="slide">
+  <div class="kicker">Modelação</div>
+  <h2>Modelos experimentados</h2>
+  <p class="lead">Mesmo protocolo para todos: <b>StratifiedKFold com 5 folds</b> e Macro F1 calculada sobre as previsões <i>out-of-fold</i>. No teste usamos a média dos 5 modelos dos folds.</p>
+  <div class="body">
+    <div class="col" style="flex:1.55">
+      <table style="font-size:15px">
+        <tr><th>Modelo</th><th>Aula</th><th>Configuração</th></tr>
+        <tr><td>Decision Tree</td><td>PL5</td><td>GridSearchCV → <code>max_depth=10</code>, <code>min_samples_leaf=20</code></td></tr>
+        <tr><td>Logistic Regression</td><td>PL4</td><td>One-hot + normalização, <code>C=0.05</code></td></tr>
+        <tr><td>Random Forest · Bagging</td><td>PL6–7</td><td>400 árvores · árvores com <code>max_depth=14</code>, <code>max_samples=0.8</code></td></tr>
+        <tr><td>HistGradientBoosting</td><td>PL6</td><td><code>lr=0.06</code>, até 600 iterações, early stopping</td></tr>
+        <tr><td>XGBoost</td><td>PL6</td><td>700 árvores, <code>max_depth=6</code>, categorias nativas</td></tr>
+        <tr><td>MLP (PyTorch)</td><td>PL8</td><td>1031 → 256 → 64 → 16, Dropout 0.3, Adam, perda com pesos por classe</td></tr>
+        <tr><td>SVM</td><td>PL10</td><td>GridSearchCV → RBF, <code>C=3</code>, <code>gamma='scale'</code></td></tr>
+        <tr><td>Voting · Stacking</td><td>PL6</td><td>Média dos 3 melhores · LogisticRegression sobre as probabilidades dos <b>11</b> modelos</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card"><h3>Afinação com RandomizedSearchCV</h3>
+        <ul><li><b>Random Forest:</b> 0.426 → <b>0.448</b> com <code>max_features=0.3</code> em vez de <code>sqrt</code></li>
+        <li><b>HGB:</b> 0.457 → <b>0.464</b> com árvores mais pequenas e mais regularização</li>
+        <li><b>LR:</b> sem ganho, o <code>C=0.05</code> já era ótimo</li></ul></div>
+      <div class="card"><h3>SVM: curva de C</h3><p>F1 no treino chega a 1.00 com C ≥ 10, mas a validação fica em ≈0.38. Acima de C=3 o modelo só sobreajusta.</p></div>
+    </div>
+  </div>
+  <div class="foot"><span>Previsão do escalão etário · INS 2019</span><span class="n"></span></div>
+</section>
+
+<!-- 8. RESULTADOS GLOBAIS -->
+<section class="slide">
+  <div class="kicker">Resultados</div>
+  <h2>Comparação global (Macro F1 OOF, 5 folds)</h2>
+  <p class="lead">O Stacking continua em primeiro, mas a vantagem sobre o melhor modelo individual encolheu para +0.006. Uma árvore sozinha é o pior modelo, mas é a base dos melhores.</p>
+  <div class="body">
+    <div class="col" style="flex:1.5">
+      <div class="bars" style="gap:6px">
+        <div class="bar ens stale"><span>Stacking (11 modelos)</span><div class="track"><div class="fill" style="width:85%"></div></div><span class="val">0.470</span></div>
+        <div class="bar ens stale"><span>Voting (top-3)</span><div class="track"><div class="fill" style="width:82.5%"></div></div><span class="val">0.465</span></div>
+        <div class="bar"><span>XGBoost</span><div class="track"><div class="fill" style="width:82%"></div></div><span class="val">0.464</span></div>
+        <div class="bar"><span>HGB (afinado)</span><div class="track"><div class="fill" style="width:82%"></div></div><span class="val">0.464</span></div>
+        <div class="bar"><span>HistGradientBoosting</span><div class="track"><div class="fill" style="width:78.5%"></div></div><span class="val">0.457</span></div>
+        <div class="bar"><span>MLP (PyTorch)</span><div class="track"><div class="fill" style="width:75%"></div></div><span class="val">0.450</span></div>
+        <div class="bar"><span>Random Forest (afinado)</span><div class="track"><div class="fill" style="width:74%"></div></div><span class="val">0.448</span></div>
+        <div class="bar"><span>Bagging (DT)</span><div class="track"><div class="fill" style="width:70%"></div></div><span class="val">0.440</span></div>
+        <div class="bar"><span>SVM (RBF)</span><div class="track"><div class="fill" style="width:70%"></div></div><span class="val">0.440</span></div>
+        <div class="bar"><span>Logistic Regression</span><div class="track"><div class="fill" style="width:64%"></div></div><span class="val">0.428</span></div>
+        <div class="bar"><span>Random Forest</span><div class="track"><div class="fill" style="width:63%"></div></div><span class="val">0.426</span></div>
+        <div class="bar"><span>Decision Tree</span><div class="track"><div class="fill" style="width:47.5%;background:var(--bad)"></div></div><span class="val">0.395</span></div>
+      </div>
+      <div class="legend"><span><i class="sw" style="background:var(--accent)"></i>modelo individual</span><span><i class="sw" style="background:repeating-linear-gradient(45deg,var(--warm),var(--warm) 3px,#e7a37a 3px,#e7a37a 6px)"></i>ensemble</span><span>Eixo de 0.30 a 0.50 · acaso ≈ 0.06</span></div>
+    </div>
+    <div class="col">
+      <div class="card"><h3>Modelo da nova submissão</h3><p>Stacking + pesos por classe otimizados para a Macro F1: 0.470 → <b>0.479</b>. O ganho é otimista, porque os pesos são escolhidos e avaliados nas mesmas previsões.</p></div>
+      <div class="card"><h3>Melhores individuais</h3><p><b>XGBoost</b> e <b>HGB afinado</b> empatam em 0.464. O HGB afinado é mais estável (±0.007) e quase 3× mais rápido.</p></div>
+      <div class="callout">O Stacking anterior, com 6 modelos, tinha <b>0.474</b> (0.486 com pesos). Mais modelos não deram melhor resultado.</div>
+    </div>
+  </div>
+  <div class="foot"><span>Previsão do escalão etário · INS 2019</span><span class="n"></span></div>
+</section>
+
+<!-- 9. MELHORES E PIORES -->
+<section class="slide">
+  <div class="kicker">Resultados</div>
+  <h2>Melhores e piores modelos, e porquê</h2>
+  <p class="lead">Cada família tem pontos fortes diferentes. Num ensemble, a diversidade conta mais do que a qualidade de cada modelo.</p>
+  <div class="body" style="gap:18px">
+    <div class="col card" style="border-top:4px solid var(--good)"><h3>🥇 Stacking</h3>
+      <ul><li>Melhor em <b>5 dos 16</b> escalões e nunca o pior</li><li>Menor erro médio: 0.71 classes (≈3.5 anos)</li><li>Ganha só +0.006 ao melhor individual (antes +0.017): muitos modelos base são quase cópias</li></ul></div>
+    <div class="col card" style="border-top:4px solid var(--accent)"><h3>Boosting e MLP</h3>
+      <ul><li><b>XGBoost / HGB afinado:</b> melhores isolados, tratam categorias e “Não aplicável” nativamente</li><li><b>XGBoost</b> ganha nos 15–17 (0.855)</li><li><b>MLP</b> (0.450) é o mais diferente: melhor em 5 escalões, mas o pior nos 15–17</li></ul></div>
+    <div class="col card" style="border-top:4px solid var(--muted)"><h3>Os do meio</h3>
+      <ul><li><b>Voting</b> junta 3 boostings parecidos e ganha só +0.0003</li><li><b>LR</b> competitiva: relações quase monótonas com a idade</li><li><b>SVM</b> ao nível do Bagging, mas leva 24 min e não ganha em nenhum escalão</li></ul></div>
+    <div class="col card" style="border-top:4px solid var(--bad)"><h3>Pior: Decision Tree</h3>
+      <ul><li>Pior em <b>11 dos 16</b> escalões</li><li>Maior variância entre folds (±0.017)</li><li>Uma árvore não separa 16 classes tão próximas</li><li>Bagging → 0.440, RF afinada → 0.448, Boosting → 0.464</li></ul></div>
+  </div>
+  <div class="foot"><span>Previsão do escalão etário · INS 2019</span><span class="n"></span></div>
+</section>
+
+<!-- 10. POR ESCALÃO -->
+<section class="slide">
+  <div class="kicker">Resultados por escalão</div>
+  <h2>Que escalões são fáceis e quais são difíceis</h2>
+  <p class="lead">F1 médio dos modelos por escalão. Os extremos e as fronteiras do questionário são fáceis; o meio de cada fase da vida é difícil.</p>
+  <div class="body">
+    <div class="col" style="flex:1.3">
+      <div class="bars" id="perclass"></div>
+      <div class="legend"><span>F1 médio dos 13 modelos · verde ≥ 0.6, vermelho &lt; 0.3</span></div>
+    </div>
+    <div class="col">
+      <div class="card" style="border-left:4px solid var(--good)"><h3>Mais fáceis</h3>
+        <p><b>15–17</b> (0.81): quase todos estudantes, sem emprego, 3.º ciclo.<br><b>50–64</b> (0.62–0.66): fronteira exata dos 55 e transição para a reforma.</p></div>
+      <div class="card" style="border-left:4px solid var(--bad)"><h3>Mais difíceis</h3>
+        <p><b>30–34, 40–44, 75–79, 80–84</b>: no meio de cada bloco nada muda de forma marcada em 5 anos.<br><b>18–19</b>: classe pequena e muito parecida com os 20–24.</p></div>
+    </div>
+  </div>
+  <div class="foot"><span>Previsão do escalão etário · INS 2019</span><span class="n"></span></div>
+</section>
+
+<!-- 11. PORQUE 0.5 -->
+<section class="slide">
+  <div class="kicker">Análise crítica</div>
+  <h2>Porque é que a Macro F1 fica perto de 0.5</h2>
+  <p class="lead">O modelo raramente erra por muito. Identifica bem a fase da vida; a dificuldade é distinguir 5 anos dentro da mesma fase.</p>
+  <div class="body">
+    <div class="col">
+      <div class="grid3">
+        <div class="card stat"><span class="v">48%</span><span class="l">escalão exato</span></div>
+        <div class="card stat"><span class="v">87%</span><span class="l">erro ≤ 1 escalão (±5 anos)</span></div>
+        <div class="card stat"><span class="v">97%</span><span class="l">erro ≤ 2 escalões (±10 anos)</span></div>
+      </div>
+      <div class="callout ok" style="margin-top:8px">Um modelo ao acaso teria Macro F1 ≈ 0.06 (1/16). O nosso está 8× acima, com um erro médio de 0.69 escalões (≈3.5 anos).</div>
+    </div>
+    <div class="col">
+      <h3 style="font-size:18px">Mesmas previsões, classes agrupadas</h3>
+      <div class="bars">
+        <div class="bar"><span>16 escalões de 5 anos</span><div class="track"><div class="fill" style="width:48%"></div></div><span class="val">0.48</span></div>
+        <div class="bar"><span>8 grupos de 10 anos</span><div class="track"><div class="fill" style="width:65%"></div></div><span class="val">0.65</span></div>
+        <div class="bar"><span>4 fases da vida</span><div class="track"><div class="fill" style="width:84%"></div></div><span class="val">0.84</span></div>
+      </div>
+      <p class="note" style="margin-top:12px">Escala de 0 a 1. Fases: 15–19, 20–49, 50–69, 70+. Modelo final: Stacking com pesos.</p>
+    </div>
+  </div>
+  <div class="foot"><span>Previsão do escalão etário · INS 2019</span><span class="n"></span></div>
+</section>
+
+<!-- 12. ANOMALIAS -->
+<section class="slide">
+  <div class="kicker">Anomalias epidemiológicas</div>
+  <h2>Quem parece mais velho, ou mais novo, do que é</h2>
+  <div class="flow" style="margin:6px 0 20px">
+    <div class="step"><b>1 · Idade esperada</b>â = Σ p<sub>k</sub>·k com probabilidades OOF: o modelo nunca viu a idade real da pessoa</div><span class="arrow">→</span>
+    <div class="step"><b>2 · Corrigir</b>Regressão para a média: padronizar o desvio dentro de cada escalão real (z-score)</div><span class="arrow">→</span>
+    <div class="step"><b>3 · Assinalar</b>|z| &gt; 2 → <strong>210 envelhecidos</strong> e <strong>248 jovens</strong> (4.2% de 10 962)</div>
+  </div>
+  <div class="body">
+    <div class="col" style="flex:1.2">
+      <table>
+        <tr><th>Diferença face aos pares da mesma idade (pp)</th><th class="n">Envelhecidos</th><th class="n">Jovens</th></tr>
+        <tr><td>Reformado</td><td class="n"><b>+18.3</b></td><td class="n"><b>−17.9</b></td></tr>
+        <tr><td>Dificuldade em andar</td><td class="n"><b>+16.1</b></td><td class="n">−5.9</td></tr>
+        <tr><td>Severamente limitado</td><td class="n"><b>+15.9</b></td><td class="n">−3.3</td></tr>
+        <tr><td>Saúde má / muito má</td><td class="n"><b>+15.6</b></td><td class="n">−6.3</td></tr>
+        <tr><td>Hipertensão</td><td class="n">+7.4</td><td class="n"><b>−11.7</b></td></tr>
+        <tr><td>Empregado</td><td class="n"><b>−12.3</b></td><td class="n">+1.3</td></tr>
+        <tr><td>1.º quintil de rendimento</td><td class="n">−1.6</td><td class="n"><b>+12.1</b></td></tr>
+        <tr><td>Fruta diária</td><td class="n">+0.4</td><td class="n"><b>−12.0</b></td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="callout"><b>Envelhecidos:</b> reforma antecipada, incapacidade, mobilidade reduzida, pior saúde. Caso extremo: 55–59 anos previsto como 85+ (z = 13.1).</div>
+      <div class="callout ok"><b>Jovens:</b> menos doença cardiovascular, mas mais pobreza e menos fruta. Parecer jovem <b>nem sempre é ter boa saúde</b>.</div>
+      <p class="note">Os casos mais extremos (|z| &gt; 6) podem ser erros de registo da idade ou respostas <i>proxy</i>.</p>
+    </div>
+  </div>
+  <div class="foot"><span>Previsão do escalão etário · INS 2019</span><span class="n"></span></div>
+</section>
+
+<!-- 13. AUTOENCODER + CLUSTERING -->
+<section class="slide">
+  <div class="kicker">Validação não supervisionada (PL9)</div>
+  <h2>O autoencoder confirma sobretudo os envelhecidos</h2>
+  <p class="lead">Um autoencoder 1031 → 128 → <b>16</b> → 128 → 1031 nunca vê a idade. Os perfis raros ficam com erro de reconstrução alto. Assinalámos o mesmo nº de casos (458).</p>
+  <div class="body">
+    <div class="col">
+      <div class="grid3">
+        <div class="card stat"><span class="v">11.9%</span><span class="l">dos envelhecidos são anómalos para o AE (base 4.2%)</span></div>
+        <div class="card stat"><span class="v">6.0%</span><span class="l">dos jovens (só 1.4× a base)</span></div>
+        <div class="card stat"><span class="v">40</span><span class="l">casos nos dois métodos (25 env. + 15 jovens)</span></div>
+      </div>
+      <div class="callout ok"><b>Envelhecidos são reais:</b> o perfil é raro mesmo sem olhar para a idade. Os 25 confirmados têm dificuldade em andar <b>+48 pp</b>, limitação severa +41 pp e saúde má +32 pp.</div>
+      <div class="callout"><b>Jovens:</b> perfis comuns, mas típicos de outra idade. A anomalia está na relação com a idade, não no perfil.</div>
+    </div>
+    <div class="col" style="flex:.8">
+      <div class="card"><h3>Concordância modesta</h3><p>Spearman entre |z| e o erro do AE: <b>0.03</b>. Os dois métodos medem coisas diferentes: o AE apanha perfis de má saúde em qualquer idade.</p></div>
+      <div class="card"><h3>DBSCAN no espaço latente</h3><p>327 pontos de ruído (3.0%). Não distingue as anomalias do classificador, mas <b>22%</b> das anomalias do AE são ruído (7× a base).</p></div>
+      <div class="card"><h3>Grupos naturais vs idade</h3><p>K-Means k=7 vs 7 fases de vida: ARI = <b>0.147</b>. A idade organiza só parte da variação dos perfis.</p></div>
+    </div>
+  </div>
+  <div class="foot"><span>Previsão do escalão etário · INS 2019</span><span class="n"></span></div>
+</section>
+<section class="slide">
+  <div class="kicker">Subtipos de anomalias · K-Means vs K-Medoids</div>
+  <h2>Dois tipos de envelhecimento, e jovens que escondem risco</h2>
+  <p class="lead">Agrupámos os anómalos pelas diferenças face aos pares. k pela silhueta: 2 para envelhecidos (ARI K-Means vs K-Medoids 0.41) e 4 para jovens (ARI 0.19).</p>
+  <div class="body">
+    <div class="col" style="flex:1.5">
+      <table style="font-size:15px">
+        <tr><th>Subtipo</th><th class="n">n</th><th>Principais diferenças face aos pares</th></tr>
+        <tr><td><span class="tag w">envelhecido-1</span> social</td><td class="n">144</td><td>Reformado +22 pp, viúvo +10 pp, saúde normal</td></tr>
+        <tr><td><span class="tag w">envelhecido-2</span> biológico</td><td class="n">66</td><td>Saúde má <b>+62 pp</b>, dificuldade em andar <b>+61 pp</b>, limitação severa +56 pp, +2 doenças crónicas</td></tr>
+        <tr><td><span class="tag">jovem-1</span> saudável e ativo</td><td class="n">51</td><td>Hipertensão −41 pp, empregado +36 pp, reformado −33 pp</td></tr>
+        <tr><td><span class="tag">jovem-2</span> obesidade e pobreza</td><td class="n">40</td><td>Obesidade <b>+81 pp</b>, IMC +6.6, 1.º quintil +18 pp</td></tr>
+        <tr><td><span class="tag">jovem-3</span> doente, não reformado</td><td class="n">20</td><td>Saúde má +59 pp, limitação severa +50 pp, reformado −53 pp, 1.º quintil +45 pp</td></tr>
+        <tr><td><span class="tag">jovem-4</span></td><td class="n">137</td><td>Fruta diária −15 pp, obesidade −18 pp, 1.º quintil +11 pp</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="callout"><b>Envelhecido-2</b> é o grupo para a saúde pública: incapacidade e má saúde antes dos 65. Candidatos a programas de prevenção e apoio à autonomia.</div>
+      <div class="callout ok"><b>Jovem-2 e jovem-3</b> mostram que um perfil jovem pode ser subdiagnóstico, não ausência de doença.</div>
+      <p class="note">Silhuetas baixas (&lt; 0.25): ler os subtipos como tendências, não como grupos bem separados.</p>
+    </div>
+  </div>
+  <div class="foot"><span>Previsão do escalão etário · INS 2019</span><span class="n"></span></div>
+</section>
+
+<!-- 14. CARACTERIZAÇÃO -->
+<section class="slide">
+  <div class="kicker">Caracterização dos escalões</div>
+  <h2>Sete fases de vida</h2>
+  <div class="body" style="margin-top:14px">
+    <div class="col">
+      <table>
+        <tr><th style="width:190px">Fase</th><th style="width:90px">Escalões</th><th>Perfil</th></tr>
+        <tr><td><b>Estudantes</b></td><td>15–19</td><td>Sem emprego, 55–64% no 1.º quintil de rendimento, quase sem doenças crónicas, IMC ≈ 22.5</td></tr>
+        <tr><td><b>Entrada na vida ativa</b></td><td>20–29</td><td>Emprego 46% → 75%, ensino superior no máximo (34%), tabaco diário 20–24%</td></tr>
+        <tr><td><b>Adultos ativos</b></td><td>30–49</td><td>Emprego 82–87%, doenças crónicas 0.9 → 1.6, hipertensão e colesterol a aparecer, IMC passa os 25</td></tr>
+        <tr><td><b>Pré-reforma</b></td><td>50–59</td><td>Emprego desce para 68%, hipertensão 28–34%, diabetes duplica, álcool diário 25%</td></tr>
+        <tr><td><b>Transição para a reforma</b></td><td>60–69</td><td>Reforma 31% → 72%, hipertensão 45–52%, colesterol 39–48%, viuvez 12–16%</td></tr>
+        <tr><td><b>Idosos</b></td><td>70–79</td><td>Reforma 89–90%, viuvez 27–40%, saúde má 24–35%, 3.8–4.3 doenças crónicas</td></tr>
+        <tr><td><b>Muito idosos</b></td><td>80+</td><td>Viuvez 53–64%, 43–47% sem escolaridade, dificuldade em andar 30–43%, IMC a descer</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="foot"><span>Previsão do escalão etário · INS 2019</span><span class="n"></span></div>
+</section>
+
+<!-- 15. KAGGLE -->
+<section class="slide">
+  <div class="kicker">Competição Kaggle</div>
+  <h2>A nova submissão regrediu: de 0.48 para 0.46</h2>
+  <div class="body" style="margin-top:12px">
+    <div class="col" style="flex:1.3">
+      <table style="font-size:15px">
+        <tr><th>Data</th><th>Modelo</th><th class="n">CV (OOF)</th><th class="n">Kaggle</th></tr>
+        <tr><td>out. 2026</td><td>HGB blend (1.ª versão)</td><td class="n">—</td><td class="n">—</td></tr>
+        <tr style="background:var(--accent-soft)"><td>nov. 2026</td><td><b>Stacking (6 modelos) + pesos</b></td><td class="n">0.486</td><td class="n"><b>0.48</b></td></tr>
+        <tr><td>30/11/2026</td><td>Stacking (11 modelos) + pesos</td><td class="n">0.479</td><td class="n" style="color:var(--bad)"><b>0.46</b></td></tr>
+      </table>
+      <p style="font-size:16px;margin-top:6px">As duas folhas coincidem em <b>80%</b> e 97.6% diferem no máximo um escalão: discordam em escalões vizinhos, onde a Macro F1 é mais sensível (ex.: 88 pessoas passaram de 75–79 para 80–84).</p>
+      <div class="callout ok"><b>Submissão final: a anterior</b> (<code>submission_stacking_lr.csv</code>). É melhor em validação (0.486 vs 0.479) e no Kaggle (0.48 vs 0.46).</div>
+    </div>
+    <div class="col">
+      <div class="card"><h3>Causas prováveis</h3>
+        <ul>
+          <li><b>A validação já previa a descida:</b> 0.474 → 0.470 sem pesos.</li>
+          <li><b>Modelos redundantes no Stacking:</b> 96 → 176 entradas muito correlacionadas, coeficientes instáveis.</li>
+          <li><b>Pesos por classe</b> afinados e avaliados nas mesmas previsões OOF.</li>
+          <li><b>Calibração:</b> no treino o meta-modelo vê 1 modelo por fold, no teste a média de 5.</li>
+          <li><b>Ruído</b> do leaderboard público (±0.01 entre folds).</li>
+        </ul></div>
+    </div>
+  </div>
+  <div class="foot"><span>Previsão do escalão etário · INS 2019</span><span class="n"></span></div>
+</section>
+
+<!-- 16. CONCLUSÕES -->
+<section class="slide">
+  <div class="kicker">Elações</div>
+  <h2>O que tirámos deste trabalho</h2>
+  <div class="body" style="margin-top:16px">
+    <div class="col">
+      <ul>
+        <li><b>Ensembles ganham, mas mais modelos não é melhor.</b> O Stacking com 6 modelos diversos bateu o de 11 em validação e no Kaggle.</li>
+        <li><b>Boosting é o melhor isolado</b> (XGBoost e HGB afinado, 0.464) e a Decision Tree o pior (0.395).</li>
+        <li><b>A idade “social” prevê melhor do que a “biológica”:</b> trabalho, estado civil, escolaridade e agregado pesam mais do que a saúde.</li>
+        <li><b>O questionário revela a idade.</b> As regras de salto criam fronteiras exatas aos 55 anos: ajudam o modelo, mas são um artefacto.</li>
+        <li><b>Os erros são pequenos:</b> 87% das previsões ficam a ±5 anos.</li>
+      </ul>
+    </div>
+    <div class="col">
+      <ul>
+        <li><b>Anomalias com significado:</b> o autoencoder confirma os envelhecidos e o K-Means separa envelhecimento social de biológico.</li>
+      </ul>
+      <div class="card" style="margin-top:4px"><h3>Próximos passos (até 1 de janeiro)</h3>
+        <ul><li>Stacking com menos modelos e mais diversos (XGB, HGB afinado, MLP, LR, RF afinada)</li><li>Pesos por classe em validação cruzada aninhada</li><li>Meta-modelo mais regularizado</li><li>Modelo sem as variáveis de filtro do questionário, para estudar a idade biológica</li></ul></div>
+    </div>
+  </div>
+  <div class="foot"><span>Previsão do escalão etário · INS 2019</span><span class="n"></span></div>
+</section>
+
+<!-- 17. FIM -->
+<section class="slide title-slide">
+  <div class="kicker">Obrigado</div>
+  <h1>Perguntas?</h1>
+  <p class="sub">Notebook: <code style="background:rgba(255,255,255,.15);color:#fff">project/projeto_daa.ipynb</code> · Relatório: <code style="background:rgba(255,255,255,.15);color:#fff">relatorio_daa.md</code></p>
+  <div class="foot"><span>GRUPO_MEI_70</span><span>DAA 2026/27</span></div>
+</section>
+
+</div>
+<div class="ctrl">← → navegar · F ecrã inteiro · P imprimir/PDF</div>
+<script>
+// F1 médio por escalão (execução de 30/11/2026)
+const perClass=[["15–17",.809],["18–19",.343],["20–24",.519],["25–29",.361],["30–34",.255],["35–39",.343],["40–44",.324],["45–49",.374],
+ ["50–54",.621],["55–59",.658],["60–64",.615],["65–69",.494],["70–74",.360],["75–79",.268],["80–84",.308],["85+",.453]];
+const pc=document.getElementById('perclass');
+perClass.forEach(([l,v])=>{
+  const c=v>=.6?'var(--good)':v<.3?'var(--bad)':'var(--accent)';
+  pc.insertAdjacentHTML('beforeend',`<div class="bar" style="grid-template-columns:70px 1fr 50px;font-size:14px;gap:10px"><span>${l}</span><div class="track" style="height:17px"><div class="fill" style="width:${v/.85*100}%;background:${c}"></div></div><span class="val">${v.toFixed(2)}</span></div>`);
+});
+document.getElementById('perclass').style.gap='6px';
+
+const slides=[...document.querySelectorAll('.slide')];
+slides.forEach((s,i)=>{const n=s.querySelector('.foot .n'); if(n) n.textContent=`${i+1} / ${slides.length}`;});
+let cur=0;
+try{const h=parseInt(location.hash.slice(1));if(h>0&&h<=slides.length)cur=h-1;}catch(e){}
+function fit(){const sc=Math.min(innerWidth/1280,innerHeight/720)*0.97;slides.forEach(s=>s.style.transform=`scale(${sc})`);}
+function show(i){cur=Math.max(0,Math.min(slides.length-1,i));slides.forEach((s,j)=>s.classList.toggle('active',j===cur));
+  document.getElementById('progress').style.width=((cur+1)/slides.length*100)+'%';history.replaceState(null,'','#'+(cur+1));}
+addEventListener('keydown',e=>{
+  if(['ArrowRight','PageDown',' ','Enter'].includes(e.key)){e.preventDefault();show(cur+1);}
+  else if(['ArrowLeft','PageUp','Backspace'].includes(e.key)){e.preventDefault();show(cur-1);}
+  else if(e.key==='Home')show(0); else if(e.key==='End')show(slides.length-1);
+  else if(e.key==='f'||e.key==='F'){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();}
+  else if(e.key==='p'||e.key==='P'){print();}
+});
+document.getElementById('deck').addEventListener('click',e=>{show(e.clientX>innerWidth/2?cur+1:cur-1);});
+let tx=null;addEventListener('touchstart',e=>tx=e.touches[0].clientX);
+addEventListener('touchend',e=>{if(tx==null)return;const d=e.changedTouches[0].clientX-tx;if(Math.abs(d)>40)show(cur+(d<0?1:-1));tx=null;});
+addEventListener('resize',fit);fit();show(cur);
+</script>
+</body>
+</html>

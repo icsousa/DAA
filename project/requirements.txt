@@ -1,0 +1,14 @@
+# Python >= 3.10
+numpy>=1.26
+pandas>=2.1
+scipy>=1.11
+scikit-learn>=1.4      # HistGradientBoosting com max_features e categorical_features='from_dtype'
+matplotlib>=3.8
+seaborn>=0.13
+jupyter
+
+# Opcionais: o notebook corre sem elas, mas as secções correspondentes ficam mais completas
+xgboost>=2.0           # secção 4.6 (XGBoost) e modelo do SHAP
+shap>=0.44             # secção 6 (interpretabilidade SHAP)
+torch>=2.1             # secção 4.7 (MLP em PyTorch; sem torch usa o MLPClassifier do sklearn)
+scikit-learn-extra     # secção 7.2 (K-Medoids; sem ele usa a implementação incluída no notebook)

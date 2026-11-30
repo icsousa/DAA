@@ -1,0 +1,2 @@
+Data,Ficheiro,Modelo,Pesos por classe,Macro F1 CV (OOF)
+2026-11-30,submission_stacking_lr_pesos_20261130.csv,Stacking (LR),True,0.4789
