@@ -12,3 +12,5 @@ xgboost>=2.0           # secção 4.6 (XGBoost) e modelo do SHAP
 shap>=0.44             # secção 6 (interpretabilidade SHAP)
 torch>=2.1             # secção 4.7 (MLP em PyTorch; sem torch usa o MLPClassifier do sklearn)
 scikit-learn-extra     # secção 7.2 (K-Medoids; sem ele usa a implementação incluída no notebook)
+lightgbm>=4.0          # secção 4.11 (modelo ordinal e multiclasse)
+catboost>=1.2          # secção 4.11 (opcional: sem ele o modelo final usa só LightGBM)
